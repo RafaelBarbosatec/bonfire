@@ -1,4 +1,4 @@
-# Unreleased
+# 4.2.2
 
 - Fixed the dark lines between tiles on devices and platforms where tile edges
   land on fractional pixels (most visible on Linux desktop, and with the
