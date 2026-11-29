@@ -51,7 +51,23 @@ Every `TileLayerComponent` is `pixelPerfect` by default. It:
 - turns antialiasing off for the layer, so each boundary pixel belongs to
   exactly one tile;
 - rounds the layer's translation to whole device pixels, so tiles keep a stable
-  sub-pixel phase instead of crawling while the camera moves.
+  sub-pixel phase instead of crawling while the camera moves;
+- draws each tile on its nominal cell instead of stretching it, and trims half a
+  texel from the source rectangle, so a tile cut from a tileset never samples
+  the neighbouring cell.
+
+That last point matters for **tilesets (atlases)**. Bonfire used to expand every
+tile by up to two pixels to hide the seams. For a tile cut from an atlas that
+expansion stretches the source too, and on a fractional scale the sample on the
+edge rounds into the next cell — you get a one pixel line of the *neighbour's*
+art. It is window-size dependent, because the zoom decides where the edges land.
+Now the expansion only affects the component bounds (used for collision and
+overlap); the art is drawn on the exact tile area, with a half-texel inset in
+the source.
+
+If you still see a coloured line, check the tileset itself: `TileSprite` only
+supports a uniform grid, so tilesets with `margin`/`spacing` between cells are
+sliced at the wrong offsets.
 
 ```dart
 // Only if you want the old smooth (antialiased) edges:

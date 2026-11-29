@@ -8,6 +8,15 @@
   and the layer translation is rounded to whole device pixels, so the grid stops
   crawling as the camera moves. Turn it off per layer with
   `layer.pixelPerfect = false`.
+- Fixed the coloured one-pixel lines on maps that use a **tileset atlas**. Tiles
+  were being stretched by the bleeding-pixel hack, which also stretched their
+  source rectangle; on a fractional zoom the sample on the tile edge rounded
+  into the next cell and painted the neighbour's art. `TileComponent` now draws
+  the sprite on its nominal cell (the expansion only affects component bounds)
+  and trims half a texel from the source, so the sample never leaves the cell.
+  This is why the artifact depended on the window size: the zoom decides where
+  the edges land. `TileComponent.insetSourceRect` and
+  `TileComponent.nominalRect` are exposed for testing.
 
 # 4.2.1
 
