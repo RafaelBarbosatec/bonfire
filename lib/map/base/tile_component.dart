@@ -121,7 +121,7 @@ class TileComponent extends GameComponent with WithAssetsLoader {
 
     _animation?.render(
       canvas,
-      size: rect.size,
+      size: Vector2(rect.width, rect.height),
       overridePaint: paint,
     );
     final sprite = _sprite;
