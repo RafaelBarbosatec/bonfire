@@ -72,7 +72,11 @@ void main() {
         pixelPerfect: false,
       );
 
-      expect(rect, Rect.fromLTWH(0, 0, 33.28, 33.28));
+      // `Vector2` stores float32, so compare with that precision.
+      expect(rect.left, 0);
+      expect(rect.top, 0);
+      expect(rect.width, closeTo(33.28, 1e-4));
+      expect(rect.height, closeTo(33.28, 1e-4));
     });
 
     test('is a no-op when there was no bleeding', () {
