@@ -27,6 +27,12 @@ class _Probe extends GameComponent {
   }
 }
 
+/// Behaves like a component added to the hud, which lives in the viewport.
+class _HudProbe extends _Probe {
+  @override
+  bool get isHud => true;
+}
+
 /// Draws far above its own rect, like a tall sprite stack.
 class _TallProbe extends _Probe {
   @override
@@ -177,16 +183,17 @@ void main() {
   });
 
   test('hud components are never culled', () async {
-    final game = await _boot([]);
-    // The lighting layer lives in the viewport, like any hud component.
-    final hud = game.lighting as GameComponent;
-    expect(hud.isHud, isTrue);
+    final hud = _HudProbe();
+    final game = await _boot([hud]);
 
-    // Drive the camera far away from the hud's own world position: the world
-    // rect no longer reaches it, but hud must stay visible.
-    game.camera.viewfinder.position = Vector2(50000, 50000);
+    hud.position = _past(game.camera.visibleWorldRect);
     game.update(0);
 
-    expect(hud.isVisible, isTrue);
+    expect(hud.isHud, isTrue);
+    expect(hud.isVisible, isTrue,
+        reason: 'hud is drawn by the viewport, the world camera rect does '
+            'not apply to it');
+    _render(hud);
+    expect(hud.renders, 1);
   });
 }
