@@ -77,13 +77,21 @@ void _render(GameComponent component) {
   recorder.endRecording().dispose();
 }
 
+/// Just outside the view, far enough that the camera rect cannot touch it.
+Vector2 _past(Rect view, [double margin = 500]) =>
+    Vector2(view.right + margin, view.bottom + margin);
+
+/// Centre of the view, with the probe centred on it.
+Vector2 _middle(Rect view) =>
+    Vector2(view.center.dx, view.center.dy) - Vector2(20, 20);
+
 void main() {
   test('a component outside the camera is not rendered', () async {
     final probe = _Probe();
     final game = await _boot([probe]);
     final view = game.camera.visibleWorldRect;
 
-    probe.position = view.bottomRight + Vector2(500, 500);
+    probe.position = _past(view);
     game.update(0);
 
     expect(probe.isVisible, isFalse);
@@ -95,7 +103,7 @@ void main() {
     final probe = _Probe();
     final game = await _boot([probe]);
 
-    probe.position = game.camera.visibleWorldRect.center - Vector2(20, 20);
+    probe.position = _middle(game.camera.visibleWorldRect);
     game.update(0);
 
     expect(probe.isVisible, isTrue);
@@ -109,8 +117,7 @@ void main() {
     probe.add(leaf);
     final game = await _boot([probe]);
 
-    probe.position =
-        game.camera.visibleWorldRect.bottomRight + Vector2(500, 500);
+    probe.position = _past(game.camera.visibleWorldRect);
     game.update(0);
 
     _render(probe);
@@ -126,11 +133,11 @@ void main() {
     final game = await _boot([probe]);
     final view = game.camera.visibleWorldRect;
 
-    probe.position = view.bottomRight + Vector2(500, 500);
+    probe.position = _past(view);
     game.update(0);
     expect(probe.isVisible, isFalse);
 
-    probe.position = view.center - Vector2(20, 20);
+    probe.position = _middle(view);
     game.update(0);
     expect(
       probe.isVisible,
@@ -147,7 +154,7 @@ void main() {
     final view = game.camera.visibleWorldRect;
 
     // The footprint sits below the view; the body reaches up into it.
-    tall.position = Vector2(view.center.x, view.bottom + 20);
+    tall.position = Vector2(view.center.dx, view.bottom + 20);
     game.update(0);
 
     expect(
@@ -168,8 +175,7 @@ void main() {
     }
     expect(hud.isHud, isTrue, reason: 'the probe should be mounted as hud');
 
-    hud.position =
-        game.camera.visibleWorldRect.bottomRight + Vector2(3000, 3000);
+    hud.position = _past(game.camera.visibleWorldRect, 3000);
     game.update(0);
 
     expect(hud.isVisible, isTrue);
