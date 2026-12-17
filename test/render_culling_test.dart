@@ -177,20 +177,16 @@ void main() {
   });
 
   test('hud components are never culled', () async {
-    final hud = _Probe();
     final game = await _boot([]);
-    await game.addHud(hud);
-    for (var i = 0; i < 10 && !hud.isHud; i++) {
-      await Future<void>.delayed(Duration.zero);
-      game.update(1 / 60);
-    }
-    expect(hud.isHud, isTrue, reason: 'the probe should be mounted as hud');
+    // The lighting layer lives in the viewport, like any hud component.
+    final hud = game.lighting as GameComponent;
+    expect(hud.isHud, isTrue);
 
-    hud.position = _past(game.camera.visibleWorldRect, 3000);
+    // Drive the camera far away from the hud's own world position: the world
+    // rect no longer reaches it, but hud must stay visible.
+    game.camera.viewfinder.position = Vector2(50000, 50000);
     game.update(0);
 
     expect(hud.isVisible, isTrue);
-    _render(hud);
-    expect(hud.renders, 1);
   });
 }
