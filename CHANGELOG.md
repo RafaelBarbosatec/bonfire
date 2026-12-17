@@ -1,4 +1,4 @@
-# Unreleased
+# 4.3.0
 
 - Performance: components outside the camera are no longer rendered.
   Flame walks every child of the world on every frame, so components that were
