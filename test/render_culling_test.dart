@@ -1,0 +1,179 @@
+import 'dart:ui';
+
+import 'package:bonfire/base/bonfire_with_collision.dart';
+import 'package:bonfire/bonfire.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The game constructor only stores the [BuildContext]; the tests never touch
+/// Flutter-dependent APIs, so a fake is enough.
+class _FakeBuildContext implements BuildContext {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Counts how many times it is actually drawn.
+class _Probe extends GameComponent {
+  _Probe() {
+    size = Vector2(40, 40);
+  }
+
+  int renders = 0;
+
+  @override
+  void render(Canvas canvas) {
+    renders++;
+    super.render(canvas);
+  }
+}
+
+/// Draws far above its own rect, like a tall sprite stack.
+class _TallProbe extends _Probe {
+  @override
+  Rect get cullingRect => Rect.fromLTRB(
+        position.x - 20,
+        position.y - 400,
+        position.x + 60,
+        position.y + 40,
+      );
+}
+
+/// A plain child: it does not cull itself, so it only stops rendering if the
+/// culled parent skips its subtree.
+class _Leaf extends PositionComponent {
+  int renders = 0;
+
+  @override
+  void render(Canvas canvas) {
+    renders++;
+  }
+}
+
+class _TestGame extends BonfireWithCollision {
+  _TestGame(List<GameComponent> components)
+      : super(
+          context: _FakeBuildContext(),
+          map: WorldMap(const []),
+          configDefault: BonfireCollisionConfigDefault(),
+          components: components,
+        );
+}
+
+Future<_TestGame> _boot(List<GameComponent> components) async {
+  final game = _TestGame(components);
+  game.onGameResize(Vector2(800, 600));
+  // ignore: invalid_use_of_internal_member
+  await game.load();
+  // ignore: invalid_use_of_internal_member
+  game.mount();
+  game.update(0);
+  return game;
+}
+
+/// Renders just this component tree, as the camera would.
+void _render(GameComponent component) {
+  final recorder = PictureRecorder();
+  component.renderTree(Canvas(recorder));
+  recorder.endRecording().dispose();
+}
+
+void main() {
+  test('a component outside the camera is not rendered', () async {
+    final probe = _Probe();
+    final game = await _boot([probe]);
+    final view = game.camera.visibleWorldRect;
+
+    probe.position = view.bottomRight + Vector2(500, 500);
+    game.update(0);
+
+    expect(probe.isVisible, isFalse);
+    _render(probe);
+    expect(probe.renders, 0);
+  });
+
+  test('a component inside the camera is rendered', () async {
+    final probe = _Probe();
+    final game = await _boot([probe]);
+
+    probe.position = game.camera.visibleWorldRect.center - Vector2(20, 20);
+    game.update(0);
+
+    expect(probe.isVisible, isTrue);
+    _render(probe);
+    expect(probe.renders, 1);
+  });
+
+  test('a culled component skips its whole subtree', () async {
+    final probe = _Probe();
+    final leaf = _Leaf();
+    probe.add(leaf);
+    final game = await _boot([probe]);
+
+    probe.position =
+        game.camera.visibleWorldRect.bottomRight + Vector2(500, 500);
+    game.update(0);
+
+    _render(probe);
+    expect(probe.renders, 0);
+    expect(leaf.renders, 0);
+  });
+
+  test('visibility is refreshed every frame without needing a render',
+      () async {
+    // Regression: the old `isVisible` cache was only invalidated by `render`,
+    // so once a component was culled it reported `false` forever.
+    final probe = _Probe();
+    final game = await _boot([probe]);
+    final view = game.camera.visibleWorldRect;
+
+    probe.position = view.bottomRight + Vector2(500, 500);
+    game.update(0);
+    expect(probe.isVisible, isFalse);
+
+    probe.position = view.center - Vector2(20, 20);
+    game.update(0);
+    expect(
+      probe.isVisible,
+      isTrue,
+      reason: 'coming back into view must show up on the next frame, even '
+          'though render never ran while it was culled',
+    );
+  });
+
+  test('cullingRect decides for components that draw outside their rect',
+      () async {
+    final tall = _TallProbe();
+    final game = await _boot([tall]);
+    final view = game.camera.visibleWorldRect;
+
+    // The footprint sits below the view; the body reaches up into it.
+    tall.position = Vector2(view.center.x, view.bottom + 20);
+    game.update(0);
+
+    expect(
+      tall.toAbsoluteRect().overlaps(view),
+      isFalse,
+      reason: 'the plain component rect alone would have culled it',
+    );
+    expect(tall.isVisible, isTrue);
+  });
+
+  test('hud components are never culled', () async {
+    final hud = _Probe();
+    final game = await _boot([]);
+    await game.addHud(hud);
+    for (var i = 0; i < 10 && !hud.isHud; i++) {
+      await Future<void>.delayed(Duration.zero);
+      game.update(1 / 60);
+    }
+    expect(hud.isHud, isTrue, reason: 'the probe should be mounted as hud');
+
+    hud.position =
+        game.camera.visibleWorldRect.bottomRight + Vector2(3000, 3000);
+    game.update(0);
+
+    expect(hud.isVisible, isTrue);
+    _render(hud);
+    expect(hud.renders, 1);
+  });
+}

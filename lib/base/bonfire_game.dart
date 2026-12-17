@@ -214,13 +214,16 @@ abstract class BonfireGame extends BaseGame implements BonfireGameInterface {
 
   @override
   void update(double dt) {
+    // A new frame starts here: bump the counter first so the updates and the
+    // render of this frame share the same stamp, and per-frame caches
+    // (visibility, `visibles<T>()`) are valid for exactly one frame.
+    _frameCounter = _frameCounter + 1;
     super.update(dt);
     _intervalUpdateOder.update(dt);
-    // Increment frame counter so per-frame caches are invalidated on the
-    // next frame. This keeps cache valid for the entire frame and avoids
-    // repeated recomputation when multiple queries happen in the same frame.
-    _frameCounter = _frameCounter + 1;
   }
+
+  @override
+  int get frameCounter => _frameCounter;
 
   /// Waits until every component originally provided to the game (the
   /// [map], the [player] and any extra `components`) has fully finished
@@ -324,7 +327,13 @@ abstract class BonfireGame extends BaseGame implements BonfireGameInterface {
     if (c.isRemoving) {
       return false;
     }
-    return camera.canSee(c);
+    if (!(camera.world?.isMounted ?? false) || !c.isMounted) {
+      return false;
+    }
+    // A [GameComponent] may draw outside its own rect (tall sprites, auras,
+    // shadows), so it answers with its own [GameComponent.cullingRect].
+    final rect = c is GameComponent ? c.cullingRect : c.toAbsoluteRect();
+    return camera.visibleWorldRect.overlaps(rect);
   }
 
   /// Use this method to change default observer of the Joystick events.

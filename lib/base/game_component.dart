@@ -19,18 +19,40 @@ abstract class GameComponent extends PositionComponent
   bool renderAboveComponents = false;
   bool get isHud => _isHud;
   bool _isHud = false;
-  bool? _visibleCache;
+  bool _visible = false;
+  int _visibleFrame = -1;
 
+  /// Everything this component draws, in world coordinates.
+  ///
+  /// Defaults to [toAbsoluteRect]. Override it when the drawing is larger than
+  /// the component — a tall sprite stack, an aura, a drop shadow — otherwise
+  /// the frame would cull the component while part of it is still on screen.
+  Rect get cullingRect => toAbsoluteRect();
+
+  /// Whether the component is inside the camera on this frame.
+  ///
+  /// Evaluated at most once per frame and stamped with
+  /// [BonfireGameInterface.frameCounter], so it never goes stale and does not
+  /// depend on `render` having run: a component that was culled reports `true`
+  /// again as soon as it comes back into view. HUD components are always
+  /// visible.
   bool get isVisible {
-    if (_visibleCache != null) {
-      return _visibleCache!;
-    }
-    // HUD components are always visible if _visible is true
     if (isHud) {
-      return _visibleCache = true;
+      // HUD lives in the viewport, not in the world: the world camera rect
+      // says nothing about it.
+      return true;
     }
-
-    return _visibleCache = isVisibleInCamera();
+    if (!hasGameRef) {
+      return false;
+    }
+    final game = gameRef;
+    final frame = game.frameCounter;
+    if (_visibleFrame == frame) {
+      return _visible;
+    }
+    _visibleFrame = frame;
+    // Before the first layout there is no camera rect to test against.
+    return _visible = !game.hasLayout || isVisibleInCamera();
   }
 
   bool get isHidded => paint.color == const Color(0x00000000);
@@ -78,19 +100,15 @@ abstract class GameComponent extends PositionComponent
     super.update(dt);
   }
 
-  int _contV = 0;
-
   @override
-  void render(Canvas canvas) {
-    super.render(canvas);
-    if (_visibleCache != null) {
-      if (_contV > 4) {
-        _contV = 0;
-        _visibleCache = null;
-      } else {
-        _contV++;
-      }
+  void renderTree(Canvas canvas) {
+    // Flame walks every child on every frame, in the camera or not. Culling
+    // here skips the component and its subtree before any canvas op is
+    // recorded: no save/translate, no draw call, no clip work downstream.
+    if (!isVisible) {
+      return;
     }
+    super.renderTree(canvas);
   }
 
   /// Return screen position of this component.
