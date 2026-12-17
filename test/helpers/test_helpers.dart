@@ -28,5 +28,11 @@ class FakeBonfireGame implements BonfireGameInterface {
   bool isVisibleInCamera(PositionComponent c) => true;
 
   @override
+  int get frameCounter => 0;
+
+  @override
+  bool get hasLayout => true;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

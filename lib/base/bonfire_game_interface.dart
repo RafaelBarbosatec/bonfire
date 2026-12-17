@@ -32,6 +32,13 @@ abstract class BonfireGameInterface {
   Vector2 get size;
   Vector2 get worldsize;
   bool get hasLayout;
+
+  /// Counts `update` calls: a new value for every frame.
+  ///
+  /// Used by per-frame caches (see `GameComponent.isVisible`) so a value is
+  /// evaluated at most once per frame and never carried over to the next one.
+  int get frameCounter;
+
   bool get showCollisionArea;
   Color? get collisionAreaColor;
   GameInterface? get interface;

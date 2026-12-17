@@ -1,3 +1,31 @@
+# Unreleased
+
+- Performance: components outside the camera are no longer rendered.
+  Flame walks every child of the world on every frame, so components that were
+  off-screen still ran `render` and recorded canvas operations (a `save`,
+  transforms, `drawImageRect`/`drawRawPoints`, a `restore`) only for the clip
+  to reject them downstream. `GameComponent` now overrides `renderTree` and
+  returns before anything is recorded when the component is not visible,
+  skipping its subtree too. `update` still runs for everyone, so animation,
+  timers and AI are unaffected. This is a behavior change for anything that
+  relied on `render` being called off-screen (e.g. lazy work done inside it).
+- `GameComponent.isVisible` is now a real per-frame cache. It used to be
+  reset from inside `render`, which meant a culled component would never be
+  invalidated again and stayed invisible forever once it left the camera (a
+  side effect that also made the value up to 5 frames stale). It is now
+  stamped with the new `BonfireGameInterface.frameCounter`, evaluated at most
+  once per frame, and recomputed as soon as the component comes back into
+  view. HUD components report `true`; before the first layout everything is
+  visible, so nothing disappears on the first frame.
+- Added `GameComponent.cullingRect`: the world-space rect of everything the
+  component draws, used by `isVisible`/`BonfireGame.isVisibleInCamera`.
+  It defaults to `toAbsoluteRect()`. Override it when the drawing is larger
+  than the component (tall sprite stacks, auras, drop shadows), otherwise the
+  component is culled while part of it is still on screen.
+- Added `BonfireGameInterface.frameCounter`, the number of `update` calls,
+  incremented at the start of `update` so the updates and the rendering of one
+  frame share the same stamp.
+
 # 4.2.2
 
 - Fixed the dark lines between tiles on devices and platforms where tile edges
