@@ -62,11 +62,19 @@ class _TestGame extends BonfireWithCollision {
 Future<_TestGame> _boot(List<GameComponent> components) async {
   final game = _TestGame(components);
   game.onGameResize(Vector2(800, 600));
+  // The camera needs a sized viewport before the world rect means anything.
+  game.camera.viewport.size = Vector2(800, 600);
+  game.camera.viewfinder.position = Vector2(400, 300);
+  game.camera.viewfinder.zoom = 1;
   // ignore: invalid_use_of_internal_member
   await game.load();
   // ignore: invalid_use_of_internal_member
   game.mount();
-  game.update(0);
+  // Let the world and its children finish mounting, then tick a frame.
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+    game.update(1 / 60);
+  }
   return game;
 }
 
@@ -90,6 +98,8 @@ void main() {
     final probe = _Probe();
     final game = await _boot([probe]);
     final view = game.camera.visibleWorldRect;
+    expect(probe.isMounted, isTrue, reason: 'the probe must be in the world');
+    expect(view.width, greaterThan(0), reason: 'the camera needs a view');
 
     probe.position = _past(view);
     game.update(0);
@@ -106,6 +116,7 @@ void main() {
     probe.position = _middle(game.camera.visibleWorldRect);
     game.update(0);
 
+    expect(probe.isMounted, isTrue);
     expect(probe.isVisible, isTrue);
     _render(probe);
     expect(probe.renders, 1);
